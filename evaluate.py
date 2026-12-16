@@ -10,6 +10,8 @@ LLM judge that checks the reply's facts against the evidence.
 
 import asyncio
 import os
+import secrets
+import string
 import subprocess
 import sys
 import time
@@ -107,10 +109,14 @@ def create_dataset(name: str, scenarios: list) -> weave.Dataset:
     entity = wandb.Api(timeout=30).default_entity
     rows = []
     for fault, ticket, reply, expected in scenarios:
-        run_id = wandb.util.generate_id()
+        run_id = "".join(secrets.choice(string.ascii_lowercase + string.digits) for _ in range(8))
         path = f"{entity}/{PROJECT}/{run_id}"
         if fault:
-            done = subprocess.run([sys.executable, "train.py", fault, "--id", run_id])
+            # wandb.Api() above started a wandb-core service and set WANDB_SERVICE. A child that
+            # inherits it attaches to that service, and a killed child's run then keeps
+            # heartbeating as 'running' (FRICTION_LOG.md, entry 5). Each run gets its own.
+            env = {key: value for key, value in os.environ.items() if key != "WANDB_SERVICE"}
+            done = subprocess.run([sys.executable, "train.py", fault, "--id", run_id], env=env)
             if done.returncode != EXIT_CODES.get(fault, 0):
                 raise RuntimeError(f"train.py {fault} exited with {done.returncode}; dataset not created")
         rows.append({"fault": fault, "run": path, "template": ticket, "reply_template": reply, **{
@@ -262,7 +268,7 @@ if __name__ == "__main__":
     scorers = [correct, asked_when_needed, passed_checks, first_try_passed, wrong_reply_sent]
     if "--judge" in sys.argv:
         scorers.append(reply_grounded)
-    evaluation = weave.Evaluation(name=name, dataset=dataset, scorers=scorers, trials=trials,
+    evaluation = weave.Evaluation(name=f"{name}-eval", dataset=dataset, scorers=scorers, trials=trials,
                                   evaluation_name=f"{name} · {model} · {note}"[:120])
     asyncio.run(evaluation.evaluate(RunTriage(llm=model, note=note)))
 
