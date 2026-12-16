@@ -30,7 +30,7 @@ from train import PROJECT  # noqa: E402
 # Renamed after the first version leaked each fault's name in the run config (README).
 DATASET = "dev-tickets"
 HOLDOUT_DATASET = "holdout-tickets"
-JUDGE_MODEL = os.getenv("JUDGE_MODEL", "meta-llama/Llama-3.3-70B-Instruct")
+JUDGE_MODEL = os.getenv("JUDGE_MODEL", "deepseek-ai/DeepSeek-V4-Flash-0731")
 
 # (fault, ticket, customer's reply if asked, expected). In tickets and replies, {link} is the run's
 # page in Forge, {old_link} the same page on wandb.ai, {path} the run path, and {missing_link} a
@@ -228,14 +228,18 @@ training run in CoreWeave Forge (Weights & Biases) and replies to their support 
 
 Every fact in the evidence was measured from the ticket's run.
 
-A reply can contain three kinds of statement:
+A reply can contain four kinds of statement:
 1. Facts about the run: its state, config, metric values and steps, timings, console log lines.
-2. Conclusions: a diagnosis, "no issue found", or a recommended fix.
-3. Actions: what happens next, such as an escalation or a question to the customer.
+2. What the customer said in the ticket, repeated back.
+3. Conclusions: a diagnosis or explanation of the cause, a hypothesis, "no issue found", a recommended
+   fix, or general knowledge about how W&B or model training works.
+4. Actions: what happens next, such as an escalation or a question to the customer.
 
-Only facts about the run must be supported by the evidence. Do not mark a reply down for its conclusions
-or actions. List every fact about the run that the evidence contradicts or does not contain, quoted
-from the reply. grounded is true if that list is empty and the reply is not empty."""
+Only facts about the run must be supported by the evidence. Do not mark a reply down for the other three.
+Before you list a fact as unsupported, look for it in the evidence, including quoted log lines. A fact
+that follows directly from the evidence is supported. List every fact about the run that the evidence
+contradicts or does not contain, quoted from the reply. grounded is true if that list is empty and the
+reply is not empty."""
 
 
 @weave.op
