@@ -200,8 +200,8 @@ def test_evidence_ids_in_text_for_the_customer_are_rejected():
     cited = ids(evidence, "run_failed", "traceback")
     reply = "The traceback (E9) shows a KeyError in your evaluation code, so the run failed (E3). Fix that line."
     problems = check_decision(decision(cause="exception_in_training_code", cited=cited, reply=reply), evidence)
-    assert problems == ["the text for the customer quotes evidence IDs (E3, E9), which are internal: "
-                        "say what the run shows instead"]
+    assert problems == ["the text for the customer quotes evidence IDs (E3, E9). Keep citing them in the "
+                        "evidence field, and say in words what they show"]
     question = decision("ASK", question="Is E2 the config you meant to use?", reply="")
     assert len(check_decision(question, evidence)) == 1
     # An escalation goes to an engineer, who needs the IDs.

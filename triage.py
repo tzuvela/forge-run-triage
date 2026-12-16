@@ -75,7 +75,8 @@ class Decision(BaseModel):
     cause: Optional[str] = Field(description="Playbook cause name, only for DIAGNOSE")
     evidence: list[str] = Field(description="IDs of the evidence items you rely on, e.g. ['E2', 'E5']")
     question: Optional[str] = Field(description="The one question to ask, only for ASK")
-    reply: str = Field(description="The reply to the customer, or notes for the engineer for ESCALATE")
+    reply: str = Field(description="The reply to the customer, in words, with no evidence IDs; "
+                                   "or, for ESCALATE, notes for the engineer, which may cite IDs")
 
 
 @dataclass
@@ -284,10 +285,10 @@ def check_decision(decision: dict, evidence: list[dict]) -> list[str]:
         problems.append(f"the reply is too short to send ({len(decision['reply'].split())} words)")
     to_customer = decision["question"] if decision["outcome"] == "ASK" else decision["reply"]
     if decision["outcome"] != "ESCALATE" and EVIDENCE_ID.search(to_customer or ""):
-        # The prompt forbids it, and the model still did it in 9 of 24 replies (README).
+        # The prompt forbids it, and the model still did it in 8 of 24 replies (README).
         quoted = sorted(set(EVIDENCE_ID.findall(to_customer)), key=lambda i: int(i[1:]))
-        problems.append(f"the text for the customer quotes evidence IDs ({', '.join(quoted)}), which are "
-                        "internal: say what the run shows instead")
+        problems.append(f"the text for the customer quotes evidence IDs ({', '.join(quoted)}). Keep citing them "
+                        "in the evidence field, and say in words what they show")
     if decision["outcome"] == "NO_ISSUE_FOUND":
         shown = sorted(playbook.PROBLEM_KINDS & {e["kind"] for e in evidence})
         if shown:
