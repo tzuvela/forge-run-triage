@@ -1,0 +1,6 @@
+wandb>=0.31
+weave>=0.54
+openai>=3.70
+numpy
+python-dotenv
+pytest
