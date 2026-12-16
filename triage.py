@@ -40,6 +40,7 @@ FIRST_QUESTION = "Could you send the link to one run where this happened? It's t
 MAX_HISTORY_ROWS = 20_000
 MAX_LOG_LINES = 20_000
 MIN_REPLY_WORDS = 15
+EVIDENCE_ID = re.compile(r"\bE\d+\b")
 
 # A run's page: forge.coreweave.com/wandb/ENTITY/PROJECT/runs/ID (or wandb.ai/... from older links).
 RUN_LINK = re.compile(r"(?:forge\.coreweave\.com/wandb|wandb\.ai)/([\w.-]+)/([\w.-]+)/runs/([\w-]+)")
@@ -281,6 +282,12 @@ def check_decision(decision: dict, evidence: list[dict]) -> list[str]:
     if decision["outcome"] in ("DIAGNOSE", "NO_ISSUE_FOUND") and len(decision["reply"].split()) < MIN_REPLY_WORDS:
         # A schema-valid answer can still be junk: a reply of "Hi ..." must not reach the customer.
         problems.append(f"the reply is too short to send ({len(decision['reply'].split())} words)")
+    to_customer = decision["question"] if decision["outcome"] == "ASK" else decision["reply"]
+    if decision["outcome"] != "ESCALATE" and EVIDENCE_ID.search(to_customer or ""):
+        # The prompt forbids it, and the model still did it in 9 of 24 replies (README).
+        quoted = sorted(set(EVIDENCE_ID.findall(to_customer)), key=lambda i: int(i[1:]))
+        problems.append(f"the text for the customer quotes evidence IDs ({', '.join(quoted)}), which are "
+                        "internal: say what the run shows instead")
     if decision["outcome"] == "NO_ISSUE_FOUND":
         shown = sorted(playbook.PROBLEM_KINDS & {e["kind"] for e in evidence})
         if shown:
