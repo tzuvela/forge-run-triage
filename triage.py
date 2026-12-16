@@ -284,7 +284,7 @@ def check_decision(decision: dict, evidence: list[dict]) -> list[str]:
         problems.append(f"the reply is too short to send ({len(decision['reply'].split())} words)")
     to_customer = decision["question"] if decision["outcome"] == "ASK" else decision["reply"]
     if decision["outcome"] != "ESCALATE" and EVIDENCE_ID.search(to_customer or ""):
-        # The prompt forbids it, and the model still did it in 9 of 24 replies (README).
+        # The prompt forbids it, and the model still did it in 8 of 24 replies (README).
         quoted = sorted(set(EVIDENCE_ID.findall(to_customer)), key=lambda i: int(i[1:]))
         problems.append(f"the text for the customer quotes evidence IDs ({', '.join(quoted)}), which are "
                         "internal: say what the run shows instead")
