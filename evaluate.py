@@ -27,8 +27,9 @@ from pydantic import BaseModel  # noqa: E402
 import triage  # noqa: E402
 from train import PROJECT  # noqa: E402
 
-DATASET = "triage-tickets"
-HOLDOUT_DATASET = "triage-tickets-holdout"
+# Renamed after the first version leaked each fault's name in the run config (README).
+DATASET = "dev-tickets"
+HOLDOUT_DATASET = "holdout-tickets"
 JUDGE_MODEL = os.getenv("JUDGE_MODEL", "meta-llama/Llama-3.3-70B-Instruct")
 
 # (fault, ticket, customer's reply if asked, expected). In tickets and replies, {link} is the run's

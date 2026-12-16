@@ -90,11 +90,12 @@ def train(fault: str = "none", run_id: str | None = None) -> None:
     val_x, val_y = make_data(rng, 500)
     model = Network(rng)
     lr = DIVERGING_LEARNING_RATE if fault == "diverge" else LEARNING_RATE
-    config = {"fault": fault, "learning_rate": lr, "epochs": EPOCHS, "batch_size": BATCH_SIZE,
-              "hidden_units": 32, "optimizer": "sgd"}
+    # The fault goes in the run's tags, not its config: triage reads the config, and a
+    # customer's config doesn't name the bug.
+    config = {"learning_rate": lr, "epochs": EPOCHS, "batch_size": BATCH_SIZE, "hidden_units": 32, "optimizer": "sgd"}
 
     with wandb.init(project=PROJECT, id=run_id, name=f"{fault}-{run_id}" if run_id else None,
-                    config=config, job_type="train") as run:
+                    config=config, tags=[fault], job_type="train") as run:
         print(f"Run: {run.entity}/{run.project}/{run.id}", flush=True)
         if fault != "step_rewind":
             # The pattern W&B recommends for metrics on their own x-axis: plot val/* against epoch.
@@ -116,7 +117,8 @@ def train(fault: str = "none", run_id: str | None = None) -> None:
 
             metrics = model.evaluate(val_x, val_y)
             if fault == "crash" and epoch == 3:
-                metrics["acc"]  # a renamed key: the bug is in the training code, not in W&B
+                # A renamed key. (A comment on the failing line would show in the traceback.)
+                metrics["acc"]
             if fault == "step_rewind":
                 # The mistake: the training loop's step is already at (epoch + 1) * BATCHES,
                 # so W&B ignores data logged at an earlier step.
