@@ -4,6 +4,8 @@ No network and no model calls: runs are built by hand, and the model is replaced
 Run with:  .venv/bin/python -m pytest -q
 """
 
+from datetime import datetime, timezone
+
 import pytest
 
 import triage
@@ -125,6 +127,13 @@ def test_a_stall_shows_as_slow_steps():
 def test_normal_jitter_is_not_a_stall():
     evidence = build_evidence(run(rows=history(seconds=lambda step: 0.01 + (step % 7) * 0.002)))
     assert "step_time_gap" not in kinds(evidence)
+
+
+def test_a_running_run_says_how_long_ago_it_last_reported():
+    now = datetime(2026, 12, 16, 21, 9, tzinfo=timezone.utc)
+    evidence = build_evidence(run(state="running", rows=history(steps=120)), now=now)
+    [item] = [e for e in evidence if e["kind"] == "run_still_running"]
+    assert "last heartbeat 2026-12-16T21:00:00Z, 9 minutes ago" in item["text"]
 
 
 def test_a_missing_console_log_is_said_not_guessed():

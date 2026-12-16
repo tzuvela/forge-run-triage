@@ -15,7 +15,10 @@ import math
 import os
 import re
 import statistics
+import time
+import warnings
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Literal, Optional
 
 import wandb
@@ -27,6 +30,8 @@ from pydantic import BaseModel, Field
 import playbook
 
 load_dotenv()
+# Weave's OpenAI integration serializes parse() results, and pydantic warns about the parsed field. Harmless.
+warnings.filterwarnings("ignore", message="Pydantic serializer warnings")
 
 MODEL = os.getenv("TRIAGE_MODEL", "openai/gpt-oss-20b")
 INFERENCE_URL = "https://api.inference.wandb.ai/v1"
@@ -58,7 +63,8 @@ Playbook:
 {playbook.as_text()}
 
 Cite only evidence IDs from the list, and only causes from the playbook. Do not state facts about the
-run that are not in the evidence. Write replies to the customer in a kind, plain tone, under 150 words."""
+run that are not in the evidence. Put evidence IDs in the evidence field, never in a reply to the
+customer: they are internal. Write replies to the customer in a kind, plain tone, under 150 words."""
 
 
 class Decision(BaseModel):
@@ -83,9 +89,23 @@ class RunData:
 
 # --- Evidence: plain Python over the run -------------------------------------
 
-def fetch_run(path: str) -> RunData:
-    """Read one run from Forge with the public API."""
-    run = wandb.Api(timeout=30).run(path)
+def fetch_run(path: str, wait_seconds: float = 120) -> RunData:
+    """Read one run from Forge with the public API.
+
+    Forge indexes a run's history a little after the run ends. Until then the run reports
+    its history lines (historyLineCount) but lastHistoryStep is -1, and scan_history returns
+    no rows, without an error. So wait for the index; if it never comes, fail rather than
+    read an empty history.
+    """
+    deadline = time.monotonic() + wait_seconds
+    while True:
+        run = wandb.Api(timeout=30).run(path)  # a new Api each time: it caches runs
+        if not run.historyLineCount or run.lastHistoryStep >= 0:
+            break
+        if time.monotonic() > deadline:
+            raise TimeoutError(f"Forge reports {run.historyLineCount} history lines for {path} "
+                               f"but hasn't indexed them yet (lastHistoryStep is -1)")
+        time.sleep(5)
     history, truncated = [], False
     for row in run.scan_history(page_size=1000):
         if len(history) == MAX_HISTORY_ROWS:
@@ -116,7 +136,16 @@ def is_finite(value) -> bool:
     return isinstance(value, (int, float)) and math.isfinite(value)
 
 
-def build_evidence(run: RunData) -> list[dict]:
+def heartbeat_age(heartbeat_at: Optional[str], now: Optional[datetime] = None) -> str:
+    """How long ago the run's process last reported in, e.g. ', 9 minutes ago'."""
+    if not heartbeat_at:
+        return ""
+    then = datetime.fromisoformat(heartbeat_at.replace("Z", "+00:00"))
+    minutes = ((now or datetime.now(timezone.utc)) - then).total_seconds() / 60
+    return f", {minutes:.0f} minutes ago" if minutes >= 1 else ", under a minute ago"
+
+
+def build_evidence(run: RunData, now: Optional[datetime] = None) -> list[dict]:
     """Turn a run into numbered facts, each saying where in Forge it came from."""
     evidence = []
 
@@ -132,21 +161,22 @@ def build_evidence(run: RunData) -> list[dict]:
     if run.config:
         add("config", "Config: " + ", ".join(f"{key}={value}" for key, value in sorted(run.config.items())), "config")
 
+    heartbeat = f"last heartbeat {run.heartbeat_at}{heartbeat_age(run.heartbeat_at, now)}"
     if run.state == "failed":
         add("run_failed", "The run's state is 'failed': the script exited with an error.", "run")
     elif run.state in ("crashed", "killed"):
-        add("run_crashed", f"The run's state is '{run.state}': it stopped before finishing "
-            f"(last heartbeat {run.heartbeat_at}).", "run")
+        add("run_crashed", f"The run's state is '{run.state}': it stopped before finishing ({heartbeat}).", "run")
     elif run.state == "running":
-        add("run_still_running", f"The run's state is 'running' (last heartbeat {run.heartbeat_at}).", "run")
+        add("run_still_running", f"The run's state is 'running' ({heartbeat}).", "run")
 
     keys = sorted({key for row in rows for key in row if not key.startswith("_")})
     for key in keys:
         points = [(row["_step"], row[key]) for row in rows if is_number(row.get(key))]
         if not points:
             continue  # not a scalar: an image, a table, a histogram
+        last = points[-1][1]
         add("metric_logged", f"{key}: {len(points)} values, steps {points[0][0]} to {points[-1][0]}, "
-            f"last value {points[-1][1]}.", "history", key)
+            f"last value {f'{last:.4g}' if is_finite(last) else last}.", "history", key)
         bad = [(step, value) for step, value in points if not is_finite(value)]
         if bad:
             before = [(step, value) for step, value in points if step < bad[0][0] and is_finite(value)]
@@ -164,7 +194,7 @@ def build_evidence(run: RunData) -> list[dict]:
                 if seconds >= max(playbook.STALL_MIN_SECONDS, playbook.STALL_FACTOR * median)]
         if slow:
             add("step_time_gap", f"{len(slow)} steps took {min(s for _, s in slow):.1f} to {max(s for _, s in slow):.1f}s "
-                f"each (steps {slow[0][0]} to {slow[-1][0]}); the median step took {median:.3f}s. Those steps "
+                f"each (steps {slow[0][0]} to {slow[-1][0]}); the median step took {median * 1000:.1f} ms. Those steps "
                 f"account for {sum(s for _, s in slow):.1f}s of the run's {runtime:.1f}s.", "history")
 
     if run.console_log is None:
@@ -173,7 +203,8 @@ def build_evidence(run: RunData) -> list[dict]:
     lines = run.console_log.splitlines()
     dropped = [(number, line.strip()) for number, line in enumerate(lines, 1) if "less than the current step" in line]
     if dropped:
-        add("steps_dropped", f"The console log has {len(dropped)} warnings that logged data was ignored. "
+        warnings = "a warning" if len(dropped) == 1 else f"{len(dropped)} warnings"
+        add("steps_dropped", f"The console log has {warnings} that logged data was ignored. "
             f"The first, line {dropped[0][0]}: \"{dropped[0][1]}\"", "console log")
     for number, line in enumerate(lines, 1):
         if re.search(r"\b\w+Warning: ", line) and "wandb:" not in line:
