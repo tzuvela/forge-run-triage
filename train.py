@@ -33,6 +33,7 @@ BATCH_SIZE = 32
 LEARNING_RATE = 0.2
 DIVERGING_LEARNING_RATE = 12.0  # 60 times the normal rate
 STALL_SECONDS = 3.0
+KILLED_STEP_SECONDS = 0.25
 
 
 def make_data(rng: np.random.Generator, n: int) -> tuple[np.ndarray, np.ndarray]:
@@ -103,8 +104,10 @@ def train(fault: str = "none", run_id: str | None = None) -> None:
             order = rng.permutation(len(train_y))
             losses = []
             for batch in range(BATCHES):
-                if fault == "killed" and epoch == 3:
-                    os.kill(os.getpid(), signal.SIGKILL)  # what the OOM killer does: no warning, no traceback
+                if fault == "killed":
+                    time.sleep(KILLED_STEP_SECONDS)  # a longer job, so W&B streams data to Forge before the kill
+                    if epoch == 3:
+                        os.kill(os.getpid(), signal.SIGKILL)  # what the OOM killer does: no warning, no traceback
                 if fault == "stall" and epoch == 2 and 10 <= batch < 15:
                     time.sleep(STALL_SECONDS)  # waiting on a slow network filesystem, say
                 rows = order[batch * BATCH_SIZE:(batch + 1) * BATCH_SIZE]
