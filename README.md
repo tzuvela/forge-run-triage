@@ -7,15 +7,17 @@ Tested with Python 3.13, `wandb` 0.31.3, `weave` 0.54.1, `openai` 3.71.0 and `op
 ## Results in Forge
 
 - Training runs: [`tzuvela/faulty-training`](https://forge.coreweave.com/wandb/tzuvela/faulty-training). Each run's name starts with its fault, and the fault is also a tag.
-- Triage traces and evaluations: the Weave project [`tzuvela/run-triage`](https://wandb.ai/tzuvela/run-triage/weave) (Weave prints `wandb.ai` links; see the friction log, entry 2). Each evaluation is named after its ticket set, model and version, for example `dev-tickets · openai/gpt-oss-20b · v3`, and shows every ticket's trace, output and scores:
+- Triage traces and evaluations: the Weave project [`tzuvela/run-triage`](https://wandb.ai/tzuvela/run-triage/weave) (Weave prints `wandb.ai` links; see the friction log, entry 2).
 
-  | Version | Development | Held-out |
-  |---|---|---|
-  | v2 | [evaluation](https://wandb.ai/tzuvela/run-triage/r/call/01a28108-a51e-71d7-9d47-95eea69cdc48) | [evaluation](https://wandb.ai/tzuvela/run-triage/r/call/01a28113-3a6f-7b11-bbc5-00b0bca2eb4b) |
-  | v3 (current) | [evaluation](https://wandb.ai/tzuvela/run-triage/r/call/01a2810d-642f-7e13-9a64-237baf88f82c) | [evaluation](https://wandb.ai/tzuvela/run-triage/r/call/01a28111-158a-71c5-bb52-a09976153e7e) |
-  | v4 (reverted) | [evaluation](https://wandb.ai/tzuvela/run-triage/r/call/01a28115-1fcf-769c-9e05-4a56a03c53c3) | [evaluation](https://wandb.ai/tzuvela/run-triage/r/call/01a28116-5b21-72bf-8f8f-64ac5681a061) |
+Each evaluation is named after its ticket set, model and version, for example `dev-tickets · openai/gpt-oss-20b · v3`, and shows every ticket's trace, output and scores:
 
-  v1's evaluations use the superseded `triage-tickets` dataset (below).
+| Version | Development | Held-out |
+|---|---|---|
+| v2 | [evaluation](https://wandb.ai/tzuvela/run-triage/r/call/01a28108-a51e-71d7-9d47-95eea69cdc48) | [evaluation](https://wandb.ai/tzuvela/run-triage/r/call/01a28113-3a6f-7b11-bbc5-00b0bca2eb4b) |
+| v3 (current) | [evaluation](https://wandb.ai/tzuvela/run-triage/r/call/01a2810d-642f-7e13-9a64-237baf88f82c) | [evaluation](https://wandb.ai/tzuvela/run-triage/r/call/01a28111-158a-71c5-bb52-a09976153e7e) |
+| v4 (reverted) | [evaluation](https://wandb.ai/tzuvela/run-triage/r/call/01a28115-1fcf-769c-9e05-4a56a03c53c3) | [evaluation](https://wandb.ai/tzuvela/run-triage/r/call/01a28116-5b21-72bf-8f8f-64ac5681a061) |
+
+v1's evaluations use the superseded `triage-tickets` dataset (below).
 
 ## Stage 1: a training job with the faults customers report
 
