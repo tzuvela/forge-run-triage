@@ -54,7 +54,8 @@ Choose one outcome:
 - DIAGNOSE: a playbook cause explains the problem the customer reports. Name it and cite the evidence
   IDs that show it. In the reply, explain what happened in this run and give the playbook's fix.
 - NO_ISSUE_FOUND: the run does not show the problem the customer reports. Cite the evidence that shows
-  it worked, and explain what they are seeing.
+  it worked, and say what the run shows. Don't guess why they saw something different; suggest they
+  check it is the same run, or send what they see.
 - ASK: you need one specific fact from the customer to decide. Write that one question.
 - ESCALATE: the run shows a problem that no playbook cause explains. In the reply, write notes for the
   engineer who takes over: facts (with evidence IDs), hypotheses, and what is still needed.
@@ -63,8 +64,9 @@ Playbook:
 {playbook.as_text()}
 
 Cite only evidence IDs from the list, and only causes from the playbook. Do not state facts about the
-run that are not in the evidence. Put evidence IDs in the evidence field, never in a reply to the
-customer: they are internal. Write replies to the customer in a kind, plain tone, under 150 words."""
+run that are not in the evidence, and give values exactly as the evidence does. Put evidence IDs in the
+evidence field, never in a reply to the customer: they are internal. Write replies to the customer in a
+kind, plain tone, under 150 words."""
 
 
 class Decision(BaseModel):
@@ -244,7 +246,9 @@ def collect_evidence(path: str) -> list[dict]:
 
 def inference_client() -> OpenAI:
     project = os.getenv("INFERENCE_PROJECT")  # TEAM/PROJECT, to attribute usage; optional
-    return OpenAI(base_url=INFERENCE_URL, api_key=os.getenv("WANDB_API_KEY"), project=project)
+    # The SDK's default timeout is 10 minutes; a triage shouldn't hang that long on one call.
+    return OpenAI(base_url=INFERENCE_URL, api_key=os.getenv("WANDB_API_KEY"), project=project,
+                  timeout=90, max_retries=1)
 
 
 @weave.op
